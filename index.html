@@ -203,6 +203,7 @@ function onEvent(ev, d, isBot = false) {
 
     if (ev === 'member') txt = p.name + ' yayınıma hoş geldin!';
     if (ev === 'follow') { p.xp += 25; txt = p.name + ' aramıza katıldı, teşekkürler!'; }
+    if (ev === 'chat') { p.xp += 5; baseHp = Math.min(maxHp, baseHp + 5); }
     if (ev === 'like') { const cnt = parseInt(d.likeCount || 1) || 1; p.xp += cnt; baseHp = Math.min(maxHp, baseHp + cnt); if (cnt >= 35 && !isBot) txt = p.name + ' beğeni yağdırıyor!'; }
     if (ev === 'gift') {
       if (d.giftType === 1 && !d.repeatEnd) return;
