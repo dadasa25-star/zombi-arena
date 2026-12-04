@@ -2,10 +2,10 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<title>TikTok Zombi Arenası</title>
+<title>TikTok Kale Surları - Zombi Kuşatması</title>
 <style>
   body { margin: 0; background: #07090e; color: #fff; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
-  #box { position: relative; width: 450px; height: 800px; background: radial-gradient(circle, #1e293b 0%, #090d16 100%); border: 2px solid #00f2fe; border-radius: 12px; overflow: hidden; }
+  #box { position: relative; width: 450px; height: 800px; background: linear-gradient(180deg, #0f172a 0%, #1e293b 55%, #090d16 100%); border: 2px solid #00f2fe; border-radius: 12px; overflow: hidden; }
   canvas { width: 100%; height: 100%; display: block; }
   #status { position: absolute; top: 95px; right: 10px; padding: 4px 10px; border-radius: 15px; font-size: 11px; background: #7f1d1d; }
   #status.ok { background: #14532d; color: #4ade80; }
@@ -30,6 +30,7 @@
 const c = document.getElementById('c'), ctx = c.getContext('2d'), st = document.getElementById('status');
 let players = {}, heroes = {}, zombies = [], bullets = [], booms = [], imgs = {}, q = [];
 let speaking = false, baseHp = 1000, maxHp = 1000, roundTime = 900, roundEnded = false;
+const WALL_X = 670; // Sağ tarafa hafif dayalı kale suru hattı
 
 const botPool = [
   { id: 'bot_1', name: 'emre_yldz34' },
@@ -41,16 +42,16 @@ function nextLevelXp(lv) { return lv === 1 ? 100 : (lv === 2 ? 250 : 500 * Math.
 
 function getWeapon(lv) {
   const w = [
-    { name: 'Taş', pw: 15, rate: 0.10, col: '#94a3b8' },
-    { name: 'Sopa', pw: 24, rate: 0.12, col: '#f59e0b' },
-    { name: 'Pala', pw: 34, rate: 0.14, col: '#e2e8f0' },
-    { name: 'Ok ve Yay', pw: 48, rate: 0.16, col: '#10b981' },
-    { name: 'Tabanca', pw: 65, rate: 0.18, col: '#fbbf24' },
-    { name: 'Pompalı', pw: 85, rate: 0.20, col: '#f97316' },
-    { name: 'Taramalı', pw: 115, rate: 0.23, col: '#38bdf8' },
-    { name: 'Lazer', pw: 150, rate: 0.26, col: '#a855f7' },
-    { name: 'Alev Silahı', pw: 195, rate: 0.29, col: '#ef4444' },
-    { name: 'ROKETATAR', pw: 300, rate: 0.32, col: '#ff007f' }
+    { name: 'Taş', pw: 15, rate: 0.11, col: '#94a3b8' },
+    { name: 'Sopa', pw: 24, rate: 0.13, col: '#f59e0b' },
+    { name: 'Pala', pw: 34, rate: 0.15, col: '#e2e8f0' },
+    { name: 'Ok ve Yay', pw: 48, rate: 0.17, col: '#10b981' },
+    { name: 'Tabanca', pw: 65, rate: 0.19, col: '#fbbf24' },
+    { name: 'Pompalı', pw: 85, rate: 0.21, col: '#f97316' },
+    { name: 'Taramalı', pw: 115, rate: 0.24, col: '#38bdf8' },
+    { name: 'Lazer', pw: 150, rate: 0.27, col: '#a855f7' },
+    { name: 'Alev Silahı', pw: 195, rate: 0.30, col: '#ef4444' },
+    { name: 'ROKETATAR', pw: 300, rate: 0.33, col: '#ff007f' }
   ];
   return w[Math.min(lv - 1, w.length - 1)];
 }
@@ -80,27 +81,76 @@ function getImg(url) {
   return imgs[url];
 }
 
+function drawCastleWall() {
+  const topY = 460, botY = 1430, wallW = 145;
+  // Zemin Çimen / Toprak Hattı
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+  ctx.fillRect(0, topY, 900, botY - topY);
+
+  // Ana Taş Sur Gövdesi (Sağ Taraf)
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(WALL_X, topY, wallW, botY - topY);
+  ctx.strokeStyle = '#00f2fe';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(WALL_X, topY, wallW, botY - topY);
+
+  // Taş Tuğla Desenleri
+  ctx.fillStyle = '#1e293b';
+  for (let y = topY + 25; y < botY - 20; y += 55) {
+    ctx.fillRect(WALL_X + 15, y, 48, 22);
+    ctx.fillRect(WALL_X + 75, y + 25, 52, 22);
+  }
+
+  // Ön Mazgallar (Surların Sol Kenarındaki Siper Dişleri)
+  for (let y = topY + 10; y < botY - 30; y += 70) {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(WALL_X - 18, y, 22, 42);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(WALL_X - 18, y, 22, 42);
+  }
+
+  // Üst ve Alt Burç Kuleleri
+  [topY - 35, botY - 35].forEach(ty => {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(WALL_X - 25, ty, wallW + 40, 70);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(WALL_X - 25, ty, wallW + 40, 70);
+  });
+
+  // Kale Can Barı ve Başlık (Üst Burcun Üzerinde)
+  ctx.fillStyle = '#00f2fe';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🏰 KALE SURU', WALL_X + 68, topY - 72);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(WALL_X - 20, topY - 62, 175, 16);
+  ctx.fillStyle = baseHp > 300 ? '#4ade80' : '#ef4444';
+  ctx.fillRect(WALL_X - 20, topY - 62, 175 * (baseHp / maxHp), 16);
+}
+
 function drawZombie(z) {
   const s = z.boss ? 1.55 : 1.0;
   ctx.save();
   ctx.translate(z.x, z.y);
   ctx.scale(s, s);
   ctx.fillStyle = z.boss ? '#991b1b' : '#15803d';
-  ctx.fillRect(-26, -14, 14, 24);
-  ctx.fillRect(12, -14, 14, 24);
+  ctx.fillRect(10, -14, 18, 12); // Sağa uzanan zombi kolları
+  ctx.fillRect(10, 4, 18, 12);
   ctx.fillStyle = z.boss ? '#7f1d1d' : '#1e3a8a';
-  ctx.fillRect(-16, -4, 32, 26);
-  ctx.beginPath(); ctx.arc(0, -16, 18, 0, 6.28);
+  ctx.fillRect(-14, -14, 24, 30);
+  ctx.beginPath(); ctx.arc(0, -22, 17, 0, 6.28);
   ctx.fillStyle = z.boss ? '#ef4444' : '#4ade80'; ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = '#052e16'; ctx.stroke();
   if (z.boss) {
     ctx.fillStyle = '#fde047';
-    ctx.beginPath(); ctx.moveTo(-14, -28); ctx.lineTo(-22, -44); ctx.lineTo(-6, -32); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(14, -28); ctx.lineTo(22, -44); ctx.lineTo(6, -32); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-10, -34); ctx.lineTo(-16, -48); ctx.lineTo(-2, -36); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(10, -34); ctx.lineTo(16, -48); ctx.lineTo(2, -36); ctx.fill();
   }
   ctx.fillStyle = '#fef08a';
-  ctx.beginPath(); ctx.arc(-6, -18, 3.5, 0, 6.28); ctx.arc(6, -18, 3.5, 0, 6.28); ctx.fill();
-  ctx.fillStyle = '#000'; ctx.fillRect(-8, -10, 16, 4);
+  ctx.beginPath(); ctx.arc(6, -24, 3.5, 0, 6.28); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.fillRect(2, -16, 10, 4);
   ctx.restore();
 }
 function resetGame(manual = false) {
@@ -152,11 +202,12 @@ function onEvent(ev, d, isBot = false) {
     while (p.xp >= nextLevelXp(p.lv)) { p.xp -= nextLevelXp(p.lv); p.lv++; if (!isBot) txt = 'Tebrikler ' + p.name + ', seviye ' + p.lv + ' oldun! Yeni silahın ' + getWeapon(p.lv).name + '!'; }
     if (txt) { speak(txt); const m = document.getElementById('msg'); m.innerText = txt; m.style.display = 'block'; setTimeout(() => { if (!roundEnded) m.style.display = 'none'; }, 3500); }
 
+    // Oyuncuları Kale Surlarının Üzerine Dizme (Yüksekliğe göre sıralı)
     if (!heroes[id]) {
       const idx = Object.keys(heroes).length;
-      const angle = (idx * 1.1) + Math.random() * 0.5;
-      const dist = 165 + (idx % 3) * 45;
-      heroes[id] = { x: 450 + Math.cos(angle) * dist, y: 860 + Math.sin(angle) * dist, p: p };
+      const slotY = 530 + ((idx * 135) % 850);
+      const slotX = WALL_X + 55 + (idx % 2) * 35;
+      heroes[id] = { x: slotX, y: slotY, p: p };
     }
     heroes[id].p = p;
 
@@ -177,6 +228,7 @@ setInterval(() => {
   if (roundTime <= 0) announceWinner(Object.values(players).sort((a, b) => b.kills - a.kills)[0] || { name: 'Kale Muhafızları', kills: 0 }, '15 dakikalık kuşatmayı lider tamamlayarak');
 }, 1000);
 
+// Soldan Kale Surlarına Doğru Zombi Akını
 setInterval(() => {
   if (roundEnded) return;
   const pc = Math.max(1, Object.keys(heroes).length);
@@ -184,8 +236,9 @@ setInterval(() => {
   const batch = Math.min(4, pc);
   for (let i = 0; i < batch; i++) {
     if (zombies.length < maxZ) {
-      const a = Math.random() * 6.28, boss = Math.random() < 0.14;
-      zombies.push({ x: 450 + Math.cos(a) * 760, y: 860 + Math.sin(a) * 760, hp: boss ? 160 : 40, boss: boss });
+      const boss = Math.random() < 0.14;
+      const spawnY = 490 + Math.random() * 910;
+      zombies.push({ x: -30 - Math.random() * 80, y: spawnY, hp: boss ? 160 : 40, boss: boss });
     }
   }
 }, 750);
@@ -215,17 +268,15 @@ window.onkeydown = e => {
 function loop() {
   ctx.clearRect(0, 0, 900, 1600);
 
-  ctx.beginPath(); ctx.arc(450, 860, 85, 0, 6.28); ctx.fillStyle = 'rgba(0,242,254,0.2)'; ctx.fill();
-  ctx.strokeStyle = '#00f2fe'; ctx.lineWidth = 8; ctx.stroke();
-  ctx.fillStyle = '#00f2fe'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('KALE', 450, 868);
-  ctx.fillStyle = '#334155'; ctx.fillRect(370, 960, 160, 16);
-  ctx.fillStyle = baseHp > 300 ? '#4ade80' : '#ef4444'; ctx.fillRect(370, 960, 160 * (baseHp / maxHp), 16);
+  // Sağ Taraftaki Kale Surları
+  drawCastleWall();
 
+  // Surların Üzerindeki Savaşçılar
   Object.values(heroes).forEach(h => {
-    const w = getWeapon(h.p.lv), r = Math.min(80, 38 + h.p.lv * 3);
-    if (zombies.length && bullets.length < 40 && Math.random() < w.rate) {
-      const t = zombies[Math.floor(Math.random() * Math.min(zombies.length, 6))];
-      bullets.push({ x: h.x, y: h.y, tx: t.x, ty: t.y, pw: w.pw, col: w.col, owner: h.p });
+    const w = getWeapon(h.p.lv), r = Math.min(58, 34 + h.p.lv * 2);
+    if (zombies.length && bullets.length < 45 && Math.random() < w.rate) {
+      const t = zombies[Math.floor(Math.random() * Math.min(zombies.length, 8))];
+      bullets.push({ x: h.x - r, y: h.y, tx: t.x, ty: t.y, pw: w.pw, col: w.col, owner: h.p });
     }
     ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 6.28); ctx.fillStyle = h.p.bg; ctx.fill();
     const im = getImg(h.p.pic);
@@ -234,23 +285,25 @@ function loop() {
       ctx.drawImage(im, h.x - r, h.y - r, r * 2, r * 2);
       ctx.restore();
     } else {
-      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(h.p.name.charAt(0).toUpperCase(), h.x, h.y + 10);
     }
-    ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 6.28); ctx.strokeStyle = w.col; ctx.lineWidth = 6; ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(h.p.name + ' [Sv.' + h.p.lv + ']', h.x, h.y + r + 26);
-    ctx.fillStyle = w.col; ctx.font = 'bold 16px sans-serif'; ctx.fillText(w.name, h.x, h.y - r - 10);
+    ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 6.28); ctx.strokeStyle = w.col; ctx.lineWidth = 5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif'; ctx.fillText(h.p.name.slice(0,11) + ' [Sv.' + h.p.lv + ']', h.x, h.y + r + 22);
+    ctx.fillStyle = w.col; ctx.font = 'bold 15px sans-serif'; ctx.fillText(w.name, h.x, h.y - r - 8);
   });
 
+  // Surlardan Sola Fırlatılan Mermiler
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i], dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
     if (d < 28) bullets.splice(i, 1);
     else { b.x += dx / d * 32; b.y += dy / d * 32; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, 6.28); ctx.fillStyle = b.col; ctx.fill(); }
   }
 
+  // Soldan Surlara Yürüyen Zombiler
   for (let i = zombies.length - 1; i >= 0; i--) {
-    const z = zombies[i], dx = 450 - z.x, dy = 860 - z.y, d = Math.hypot(dx, dy);
-    z.x += dx / d * (z.boss ? 2.2 : 3.6); z.y += dy / d * (z.boss ? 2.2 : 3.6);
+    const z = zombies[i];
+    z.x += (z.boss ? 2.1 : 3.4);
     for (let j = bullets.length - 1; j >= 0; j--) {
       const b = bullets[j];
       if (Math.hypot(b.x - z.x, b.y - z.y) < 42) {
@@ -261,17 +314,20 @@ function loop() {
       }
     }
     if (z.hp <= 0) { zombies.splice(i, 1); updateBoard(); continue; }
-    if (d < 85) { baseHp = Math.max(100, baseHp - 10); zombies.splice(i, 1); continue; }
+    if (z.x >= WALL_X - 22) { baseHp = Math.max(100, baseHp - 10); zombies.splice(i, 1); continue; }
     drawZombie(z);
   }
 
+  // Patlamalar
   for (let i = booms.length - 1; i >= 0; i--) {
     const bm = booms[i]; bm.t--;
     ctx.beginPath(); ctx.arc(bm.x, bm.y, (8 - bm.t) * 5, 0, 6.28); ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 4; ctx.stroke();
     if (bm.t <= 0) booms.splice(i, 1);
   }
 }
-setInterval(loop, 33);
+const workerBlob = new Blob(['setInterval(() => postMessage(1), 33);'], { type: 'application/javascript' });
+const bgWorker = new Worker(URL.createObjectURL(workerBlob));
+bgWorker.onmessage = loop;
 </script>
 </body>
 </html>
