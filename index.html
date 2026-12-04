@@ -224,6 +224,15 @@ function onEvent(ev, d, isBot = false) {
     heroes[id].p = p;
 
     if (giftCoins > 0) {
+  let bonus = 0;
+  zombies.forEach(z => {
+    z.hp -= giftCoins >= 10 ? 9999 : giftCoins * 35;
+    if (booms.length < 30) booms.push({ x: z.x, y: z.y, t: 8 });
+    if (z.hp <= 0) bonus++;
+  });
+  p.kills += bonus + giftCoins;
+  if (p.kills >= 5000) announceWinner(p, '5.000 zombi hedefine ulaşarak');
+}
       let bonus = 0;
       zombies.forEach(z => { z.hp -= giftCoins * 25; if (booms.length < 25) booms.push({ x: z.x, y: z.y, t: 6 }); if (z.hp <= 0) bonus++; });
       p.kills += bonus + giftCoins;
