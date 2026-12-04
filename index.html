@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>TikTok Zombi Arenası</title>
+<style>
+  body { margin: 0; background: #07090e; color: #fff; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+  #box { position: relative; width: 450px; height: 800px; background: radial-gradient(circle, #1e293b 0%, #090d16 100%); border: 2px solid #00f2fe; border-radius: 12px; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #status { position: absolute; top: 95px; right: 10px; padding: 4px 10px; border-radius: 15px; font-size: 11px; background: #7f1d1d; }
+  #status.ok { background: #14532d; color: #4ade80; }
+  #timer-box { position: absolute; top: 125px; right: 10px; background: rgba(0,0,0,0.8); border: 1px solid #f59e0b; padding: 6px 10px; border-radius: 10px; font-size: 12px; text-align: right; }
+  #board { position: absolute; top: 125px; left: 10px; background: rgba(0,0,0,0.8); padding: 8px 12px; border-radius: 8px; border: 1px solid #00f2fe; font-size: 11px; min-width: 195px; }
+  #champ { position: absolute; top: 245px; left: 50%; transform: translateX(-50%); background: rgba(234,179,8,0.25); border: 1px solid gold; padding: 4px 14px; border-radius: 15px; font-size: 12px; color: #fde047; white-space: nowrap; }
+  #msg { position: absolute; top: 280px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #ec4899, #8b5cf6); padding: 10px 18px; border-radius: 20px; font-weight: bold; display: none; text-align: center; width: 88%; font-size: 14px; box-shadow: 0 0 20px rgba(236,72,153,0.8); }
+  #rules { position: absolute; bottom: 55px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); padding: 6px 12px; border-radius: 12px; font-size: 11px; color: #cbd5e1; white-space: nowrap; border: 1px solid #334155; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="status">TikFinity Bekleniyor...</div>
+  <div id="timer-box">⏳ Süre: <b id="clock">15:00</b><br>🎯 Hedef: <b>5.000</b></div>
+  <div id="board"><b>👑 ZOMBİ AVCILARI (5.000)</b><div id="list"></div></div>
+  <div id="champ">🏆 Şampiyon: Henüz Yok</div>
+  <div id="msg"></div>
+  <canvas id="c" width="900" height="1600"></canvas>
+  <div id="rules">❤️ Beğeni: 1 XP | 🎁 Hediye: Jeton×2 XP | 15 Dk / 5.000 Zombi</div>
+</div>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d'), st = document.getElementById('status');
+let players = {}, heroes = {}, zombies = [], bullets = [], booms = [], imgs = {}, q = [];
+let speaking = false, baseHp = 1000, maxHp = 1000, roundTime = 900, roundEnded = false;
+
+const botPool = [
+  { id: 'bot_1', name: 'emre_yldz34' },
+  { id: 'bot_2', name: 'zeynep.kaya' },
+  { id: 'bot_3', name: 'burak_trk06' }
+];
+
+function nextLevelXp(lv) { return lv === 1 ? 100 : (lv === 2 ? 250 : 500 * Math.pow(2, lv - 3)); }
+
+function getWeapon(lv) {
+  const w = [
+    { name: 'Taş', pw: 15, rate: 0.10, col: '#94a3b8' },
+    { name: 'Sopa', pw: 24, rate: 0.12, col: '#f59e0b' },
+    { name: 'Pala', pw: 34, rate: 0.14, col: '#e2e8f0' },
+    { name: 'Ok ve Yay', pw: 48, rate: 0.16, col: '#10b981' },
+    { name: 'Tabanca', pw: 65, rate: 0.18, col: '#fbbf24' },
+    { name: 'Pompalı', pw: 85, rate: 0.20, col: '#f97316' },
+    { name: 'Taramalı', pw: 115, rate: 0.23, col: '#38bdf8' },
+    { name: 'Lazer', pw: 150, rate: 0.26, col: '#a855f7' },
+    { name: 'Alev Silahı', pw: 195, rate: 0.29, col: '#ef4444' },
+    { name: 'ROKETATAR', pw: 300, rate: 0.32, col: '#ff007f' }
+  ];
+  return w[Math.min(lv - 1, w.length - 1)];
+}
+
+function speak(txt) { if (!txt) return; if (q.length > 4) q.shift(); q.push(txt); if (!speaking) nextSpeech(); }
+function nextSpeech() {
+  if (!q.length) { speaking = false; return; }
+  speaking = true;
+  const u = new SpeechSynthesisUtterance(q.shift());
+  u.lang = 'tr-TR'; u.rate = 1.05;
+  const v = speechSynthesis.getVoices().find(x => x.lang.includes('tr'));
+  if (v) u.voice = v;
+  u.onend = u.onerror = nextSpeech;
+  speechSynthesis.speak(u);
+}
+speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+
+function getImg(url) {
+  if (!url) return null;
+  if (!imgs[url]) {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onerror = () => { im.failed = true; };
+    im.src = url;
+    imgs[url] = im;
+  }
+  return imgs[url];
+}
+
+function drawZombie(z) {
+  const s = z.boss ? 1.55 : 1.0;
+  ctx.save();
+  ctx.translate(z.x, z.y);
+  ctx.scale(s, s);
+  ctx.fillStyle = z.boss ? '#991b1b' : '#15803d';
+  ctx.fillRect(-26, -14, 14, 24);
+  ctx.fillRect(12, -14, 14, 24);
+  ctx.fillStyle = z.boss ? '#7f1d1d' : '#1e3a8a';
+  ctx.fillRect(-16, -4, 32, 26);
+  ctx.beginPath(); ctx.arc(0, -16, 18, 0, 6.28);
+  ctx.fillStyle = z.boss ? '#ef4444' : '#4ade80'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#052e16'; ctx.stroke();
+  if (z.boss) {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.moveTo(-14, -28); ctx.lineTo(-22, -44); ctx.lineTo(-6, -32); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(14, -28); ctx.lineTo(22, -44); ctx.lineTo(6, -32); ctx.fill();
+  }
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath(); ctx.arc(-6, -18, 3.5, 0, 6.28); ctx.arc(6, -18, 3.5, 0, 6.28); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.fillRect(-8, -10, 16, 4);
+  ctx.restore();
+}
+function resetGame(manual = false) {
+  players = {}; heroes = {}; zombies = []; bullets = []; booms = [];
+  roundTime = 900; baseHp = maxHp; roundEnded = false;
+  document.getElementById('clock').innerText = '15:00';
+  updateBoard();
+  if (manual) speak('Oyun sıfırlandı, yeni tur başladı!');
+}
+
+function announceWinner(winner, reason) {
+  if (roundEnded || !winner) return;
+  roundEnded = true;
+  document.getElementById('champ').innerText = '🏆 Şampiyon: ' + winner.name + ' (' + winner.kills + ')';
+  const winMsg = 'TEBRİKLER! ' + winner.name + ', ' + reason + ' ve bu turun ŞAMPİYONU oldu!';
+  speak(winMsg);
+  const m = document.getElementById('msg'); m.innerText = winMsg; m.style.display = 'block';
+  setTimeout(() => { m.style.display = 'none'; resetGame(false); }, 8000);
+}
+
+function updateBoard() {
+  document.getElementById('list').innerHTML = Object.values(players)
+    .sort((a, b) => b.kills - a.kills).slice(0, 5)
+    .map((x, i) => '<div>#' + (i+1) + ' ' + x.name.slice(0,10) + ' <b style="color:gold">Sv.' + x.lv + '</b> | 💀<b>' + x.kills + '</b></div>').join('');
+}
+
+function onEvent(ev, d, isBot = false) {
+  try {
+    if (roundEnded || !d) return;
+    const u = d.user || d, id = String(u.userId || u.uniqueId || u.nickname || 'Misafir');
+    const name = String(u.nickname || u.uniqueId || 'Misafir');
+    const colors = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399', '#fbbf24', '#fb7185'];
+    if (!players[id]) {
+      players[id] = { id: id, name: name, pic: u.profilePictureUrl || '', bg: colors[Math.floor(Math.random() * colors.length)], xp: 0, lv: 1, kills: 0, isBot: isBot };
+    }
+    const p = players[id]; p.name = name;
+    if (u.profilePictureUrl) p.pic = u.profilePictureUrl;
+    let txt = '', giftCoins = 0;
+
+    if (ev === 'member') txt = p.name + ' yayınıma hoş geldin!';
+    if (ev === 'follow') { p.xp += 25; txt = p.name + ' aramıza katıldı, teşekkürler!'; }
+    if (ev === 'like') { const cnt = parseInt(d.likeCount || 1) || 1; p.xp += cnt; baseHp = Math.min(maxHp, baseHp + cnt); if (cnt >= 35 && !isBot) txt = p.name + ' beğeni yağdırıyor!'; }
+    if (ev === 'gift') {
+      if (d.giftType === 1 && !d.repeatEnd) return;
+      giftCoins = (parseInt(d.diamondCount) || 1) * (parseInt(d.repeatCount) || 1);
+      const gained = giftCoins * 2; p.xp += gained; baseHp = Math.min(maxHp, baseHp + giftCoins * 8);
+      txt = p.name + ', ' + (d.giftName || 'Hediye') + ' gönderdi, ' + gained + ' puan kazandı!';
+    }
+    while (p.xp >= nextLevelXp(p.lv)) { p.xp -= nextLevelXp(p.lv); p.lv++; if (!isBot) txt = 'Tebrikler ' + p.name + ', seviye ' + p.lv + ' oldun! Yeni silahın ' + getWeapon(p.lv).name + '!'; }
+    if (txt) { speak(txt); const m = document.getElementById('msg'); m.innerText = txt; m.style.display = 'block'; setTimeout(() => { if (!roundEnded) m.style.display = 'none'; }, 3500); }
+
+    if (!heroes[id]) {
+      const idx = Object.keys(heroes).length;
+      const angle = (idx * 1.1) + Math.random() * 0.5;
+      const dist = 165 + (idx % 3) * 45;
+      heroes[id] = { x: 450 + Math.cos(angle) * dist, y: 860 + Math.sin(angle) * dist, p: p };
+    }
+    heroes[id].p = p;
+
+    if (giftCoins > 0) {
+      let bonus = 0;
+      zombies.forEach(z => { z.hp -= giftCoins * 25; if (booms.length < 25) booms.push({ x: z.x, y: z.y, t: 6 }); if (z.hp <= 0) bonus++; });
+      p.kills += bonus + giftCoins;
+      if (p.kills >= 5000) announceWinner(p, '5.000 zombi hedefine ulaşarak');
+    }
+    updateBoard();
+  } catch (err) {}
+}
+
+setInterval(() => {
+  if (roundEnded) return;
+  roundTime--;
+  document.getElementById('clock').innerText = String(Math.floor(roundTime / 60)).padStart(2, '0') + ':' + String(roundTime % 60).padStart(2, '0');
+  if (roundTime <= 0) announceWinner(Object.values(players).sort((a, b) => b.kills - a.kills)[0] || { name: 'Kale Muhafızları', kills: 0 }, '15 dakikalık kuşatmayı lider tamamlayarak');
+}, 1000);
+
+setInterval(() => {
+  if (roundEnded) return;
+  const pc = Math.max(1, Object.keys(heroes).length);
+  const maxZ = Math.min(65, pc * 10);
+  const batch = Math.min(4, pc);
+  for (let i = 0; i < batch; i++) {
+    if (zombies.length < maxZ) {
+      const a = Math.random() * 6.28, boss = Math.random() < 0.14;
+      zombies.push({ x: 450 + Math.cos(a) * 760, y: 860 + Math.sin(a) * 760, hp: boss ? 160 : 40, boss: boss });
+    }
+  }
+}, 750);
+
+setInterval(() => {
+  if (roundEnded || Object.keys(heroes).length >= 3) return;
+  const b = botPool[Math.floor(Math.random() * botPool.length)];
+  if (!players[b.id]) onEvent('member', { userId: b.id, nickname: b.name }, true);
+  else if (players[b.id].lv < 3) onEvent('like', { userId: b.id, nickname: b.name, likeCount: 15 }, true);
+}, 7000);
+
+function connect() {
+  const ws = new WebSocket('ws://localhost:21213/');
+  ws.onopen = () => { st.innerText = '● TikFinity Bağlı'; st.className = 'ok'; };
+  ws.onclose = () => { st.innerText = 'TikFinity Bekleniyor...'; st.className = ''; setTimeout(connect, 3000); };
+  ws.onmessage = e => { try { const p = JSON.parse(e.data); if (p && p.data) onEvent(p.event, p.data, false); } catch(err){} };
+}
+connect();
+
+window.onkeydown = e => {
+  const k = e.key.toLowerCase();
+  if (k === 't') onEvent('gift', { nickname: 'Ahmet', giftName: 'Kalp', diamondCount: 10 }, false);
+  if (k === 'b') onEvent('like', { nickname: 'Ahmet', likeCount: 50 }, false);
+  if (k === 'r') resetGame(true);
+};
+
+function loop() {
+  ctx.clearRect(0, 0, 900, 1600);
+
+  ctx.beginPath(); ctx.arc(450, 860, 85, 0, 6.28); ctx.fillStyle = 'rgba(0,242,254,0.2)'; ctx.fill();
+  ctx.strokeStyle = '#00f2fe'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.fillStyle = '#00f2fe'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('KALE', 450, 868);
+  ctx.fillStyle = '#334155'; ctx.fillRect(370, 960, 160, 16);
+  ctx.fillStyle = baseHp > 300 ? '#4ade80' : '#ef4444'; ctx.fillRect(370, 960, 160 * (baseHp / maxHp), 16);
+
+  Object.values(heroes).forEach(h => {
+    const w = getWeapon(h.p.lv), r = Math.min(80, 38 + h.p.lv * 3);
+    if (zombies.length && bullets.length < 40 && Math.random() < w.rate) {
+      const t = zombies[Math.floor(Math.random() * Math.min(zombies.length, 6))];
+      bullets.push({ x: h.x, y: h.y, tx: t.x, ty: t.y, pw: w.pw, col: w.col, owner: h.p });
+    }
+    ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 6.28); ctx.fillStyle = h.p.bg; ctx.fill();
+    const im = getImg(h.p.pic);
+    if (im && im.complete && !im.failed && im.naturalWidth > 0) {
+      ctx.save(); ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 6.28); ctx.clip();
+      ctx.drawImage(im, h.x - r, h.y - r, r * 2, r * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(h.p.name.charAt(0).toUpperCase(), h.x, h.y + 10);
+    }
+    ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 6.28); ctx.strokeStyle = w.col; ctx.lineWidth = 6; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(h.p.name + ' [Sv.' + h.p.lv + ']', h.x, h.y + r + 26);
+    ctx.fillStyle = w.col; ctx.font = 'bold 16px sans-serif'; ctx.fillText(w.name, h.x, h.y - r - 10);
+  });
+
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i], dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+    if (d < 28) bullets.splice(i, 1);
+    else { b.x += dx / d * 32; b.y += dy / d * 32; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, 6.28); ctx.fillStyle = b.col; ctx.fill(); }
+  }
+
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const z = zombies[i], dx = 450 - z.x, dy = 860 - z.y, d = Math.hypot(dx, dy);
+    z.x += dx / d * (z.boss ? 2.2 : 3.6); z.y += dy / d * (z.boss ? 2.2 : 3.6);
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      const b = bullets[j];
+      if (Math.hypot(b.x - z.x, b.y - z.y) < 42) {
+        z.hp -= b.pw; bullets.splice(j, 1);
+        if (booms.length < 25) booms.push({ x: z.x, y: z.y, t: 5 });
+        if (z.hp <= 0 && b.owner) { b.owner.kills++; if (b.owner.kills >= 5000) announceWinner(b.owner, '5.000 zombi öldürerek'); }
+        break;
+      }
+    }
+    if (z.hp <= 0) { zombies.splice(i, 1); updateBoard(); continue; }
+    if (d < 85) { baseHp = Math.max(100, baseHp - 10); zombies.splice(i, 1); continue; }
+    drawZombie(z);
+  }
+
+  for (let i = booms.length - 1; i >= 0; i--) {
+    const bm = booms[i]; bm.t--;
+    ctx.beginPath(); ctx.arc(bm.x, bm.y, (8 - bm.t) * 5, 0, 6.28); ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 4; ctx.stroke();
+    if (bm.t <= 0) booms.splice(i, 1);
+  }
+}
+setInterval(loop, 33);
+</script>
+</body>
+</html>
