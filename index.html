@@ -346,20 +346,21 @@ function loop() {
     if (bm.t <= 0) booms.splice(i, 1);
   }
 }
-// OTOMATİK SUNUCU ANONSU (Asla aynı cümleyi tekrar etmez, sırayla okur)
+// ELLER SERBEST AKILLI ANONS (Sadece oda 90 saniye boyunca tamamen sessiz kalırsa konuşur)
 const autoCalls = [
   'Kale kuşatma altında! Ekrana çift dokunarak surlara çık ve zombileri durdur!',
   'Şu an liderlik yarışı devam ediyor! Beğeni veya hediye gönder, adını zirveye yazdır!',
   'Yeni gelen arkadaşlar hoş geldiniz! Ekrana dokunarak silahınızı güçlendirebilirsiniz!',
   '15 dakikalık kuşatmada 5 bin zombiye ilk ulaşan günün şampiyonu olacak!'
 ];
-let callIndex = 0;
+let callIndex = 0, lastActivity = Date.now();
 setInterval(() => {
-  if (!roundEnded && !speaking && q.length === 0) {
+  if (!roundEnded && !speaking && q.length === 0 && (Date.now() - lastActivity > 90000)) {
     speak(autoCalls[callIndex]);
     callIndex = (callIndex + 1) % autoCalls.length;
+    lastActivity = Date.now();
   }
-}, 30000);
+}, 15000);
  const workerBlob = new Blob(['setInterval(() => postMessage(1), 33);'], { type: 'application/javascript' });
 const bgWorker = new Worker(URL.createObjectURL(workerBlob));
 bgWorker.onmessage = loop;
