@@ -93,7 +93,7 @@ function getImg(url) {
 }
 
 function drawCastleWall() {
-  const topY = 460, botY = 1430, wallW = 145;
+  const topY = 190, botY = 1430, wallW = 145;
   // Zemin Çimen / Toprak Hattı
   ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
   ctx.fillRect(0, topY, 900, botY - topY);
@@ -216,7 +216,7 @@ function onEvent(ev, d, isBot = false) {
     // Oyuncuları Kale Surlarının Üzerine Dizme (Yüksekliğe göre sıralı)
     if (!heroes[id]) {
       const idx = Object.keys(heroes).length;
-      const slotY = 530 + ((idx * 135) % 850);
+      const slotY = 260 + ((idx * 135) % 1120);
       const slotX = WALL_X + 55 + (idx % 2) * 35;
       heroes[id] = { x: slotX, y: slotY, p: p };
     }
@@ -248,7 +248,7 @@ setInterval(() => {
   for (let i = 0; i < batch; i++) {
     if (zombies.length < maxZ) {
       const boss = Math.random() < 0.14;
-      const spawnY = 490 + Math.random() * 910;
+      const spawnY = 220 + Math.random() * 1180;
       zombies.push({ x: -30 - Math.random() * 80, y: spawnY, hp: boss ? 160 : 40, boss: boss });
     }
   }
